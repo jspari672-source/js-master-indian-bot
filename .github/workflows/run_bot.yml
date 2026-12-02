@@ -1,0 +1,48 @@
+name: JS Master Indian Market Bot
+
+on:
+  schedule:
+    # Runs every 15 minutes during Indian Market hours (Mon-Fri, 9:15 AM - 3:30 PM IST)
+    - cron: '*/15 3-10 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force_scan:
+        description: 'Force scan even if market is closed (true/false)'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Trading Bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORCE_SCAN: ${{ github.event.inputs.force_scan || 'false' }}
+        run: python bot.py
+
+      - name: Save Paper Trading State
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add paper_state.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update paper_state.json [skip ci]"
+          git push
